@@ -95,7 +95,7 @@ Each milestone has a success test, and none starts until the one before passes i
 - [x] **2. Fixes and the broker.** The review defects fixed test-first; topics created and
       described; produce and fetch over an in-process API; partition and offset validated
       with distinct errors. *Success:* bugs 1, 2 and 11 caught.
-- [ ] **3. Consumer.** Poll from a position, process, commit; at-least-once after a crash.
+- [x] **3. Consumer.** Poll from a position, process, commit; at-least-once after a crash.
       *Success:* no record skipped in every explored crash point; bugs 5 and 6 caught.
 - [ ] **4. Consumer groups.** Join, leave, heartbeats on the virtual clock, generations,
       partition assignment (range and round-robin), rebalance. *Success:* R6 holds in every
