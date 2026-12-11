@@ -6,9 +6,9 @@ between processing and committing) but is never skipped. Two rules make that tru
 - the fetch position advances only after the handler returns for that record, and
 - the committed offset is always the *next* offset to read, not the last one read.
 
-Committing after every record is deliberately conservative. Batching commits is faster and is
-what milestone 5 will do, but it widens the window in which a crash repeats records; this
-milestone buys the simplest correct thing.
+Committing after every record is deliberately conservative. Batching commits would be faster,
+but it widens the window in which a crash repeats records; this milestone buys the simplest
+correct thing.
 """
 
 from __future__ import annotations
