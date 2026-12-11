@@ -15,6 +15,10 @@ class OffsetTooOldError(Exception):
     """The requested offset has been truncated away."""
 
 
+class OffsetOutOfRangeError(Exception):
+    """The offset is past the end of the log."""
+
+
 @dataclass(frozen=True, slots=True)
 class Record:
     topic: str
@@ -54,16 +58,27 @@ class Partition:
         )
         return offset
 
-    def read_from(self, offset: int) -> list[Record]:
+    def read_from(self, offset: int, max_records: int | None = None) -> list[Record]:
+        """Records from `offset` on, at most `max_records` of them.
+
+        Reading at the end is empty: nothing has been written there yet. Reading beyond the end
+        is refused, because no record can ever have that offset and an empty answer would hide
+        a consumer bug.
+        """
         if offset < 0:
             raise ValueError("offset must not be negative")
         if offset < self._base_offset:
             raise OffsetTooOldError(
                 f"offset {offset} is too old; the log starts at {self._base_offset}"
             )
-        if offset >= self.next_offset:
-            return []
-        return self._records[offset - self._base_offset :]
+        if offset > self.next_offset:
+            raise OffsetOutOfRangeError(
+                f"offset {offset} is out of range for partition {self.index} "
+                f"(end is {self.next_offset})"
+            )
+        start = offset - self._base_offset
+        end = None if max_records is None else start + max_records
+        return self._records[start:end]
 
     def truncate_before(self, offset: int) -> None:
         """Drop records older than `offset`. Their offsets are never reused."""

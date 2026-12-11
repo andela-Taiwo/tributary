@@ -56,7 +56,7 @@ def test_fetch_returns_records_from_an_offset() -> None:
     b = broker()
     for value in ("a", "b", "c"):
         b.produce("orders", key="k", value=value)
-    partition = b.describe("orders").partitions_for("k")
+    partition = b.describe("orders").partition_for("k")
 
     assert [record.value for record in b.fetch("orders", partition, offset=1)] == ["b", "c"]
 
@@ -65,7 +65,7 @@ def test_fetching_at_the_end_returns_nothing() -> None:
     b = broker()
     b.produce("orders", key="k", value="a")
     description = b.describe("orders")
-    partition = description.partitions_for("k")
+    partition = description.partition_for("k")
 
     assert b.fetch("orders", partition, offset=description.end_offset(partition)) == []
 
@@ -73,7 +73,7 @@ def test_fetching_at_the_end_returns_nothing() -> None:
 def test_fetching_beyond_the_end_is_an_error_not_an_empty_list() -> None:
     b = broker()
     b.produce("orders", key="k", value="a")
-    partition = b.describe("orders").partitions_for("k")
+    partition = b.describe("orders").partition_for("k")
 
     with pytest.raises(OffsetOutOfRangeError, match="out of range"):
         b.fetch("orders", partition, offset=99)
@@ -83,7 +83,7 @@ def test_fetching_an_offset_that_retention_removed_is_too_old() -> None:
     b = broker()
     for value in "abc":
         b.produce("orders", key="k", value=value)
-    partition = b.describe("orders").partitions_for("k")
+    partition = b.describe("orders").partition_for("k")
     b.truncate_before("orders", partition, 2)
 
     with pytest.raises(OffsetTooOldError, match="too old"):
@@ -94,7 +94,7 @@ def test_fetch_limits_the_batch() -> None:
     b = broker()
     for value in "abcd":
         b.produce("orders", key="k", value=value)
-    partition = b.describe("orders").partitions_for("k")
+    partition = b.describe("orders").partition_for("k")
 
     assert len(b.fetch("orders", partition, offset=0, max_records=2)) == 2
 
@@ -116,7 +116,7 @@ def test_an_unknown_topic_is_refused_on_produce_and_fetch() -> None:
 
 
 def test_a_partition_that_does_not_exist_is_refused_and_never_reads_another() -> None:
-    """Review defect 11: a bad partition index must not fall through to a neighbour."""
+    """Planted bug 11: a bad partition index must not fall through to a neighbour."""
     b = broker()
     b.produce("orders", key=None, value="in-partition-0")
 
@@ -140,7 +140,7 @@ def test_everything_produced_on_one_key_is_fetched_in_order(values: list[str]) -
     b = broker()
     for value in values:
         b.produce("orders", key="one-key", value=value)
-    partition = b.describe("orders").partitions_for("one-key")
+    partition = b.describe("orders").partition_for("one-key")
 
     fetched = b.fetch("orders", partition, offset=0, max_records=1000)
 

@@ -79,7 +79,7 @@ def test_a_keys_records_stay_in_order_in_one_partition(events: list[tuple[str, s
 
 
 def test_a_negative_partition_index_is_refused_and_does_not_read_another_partition() -> None:
-    """Review defect 1: Python lists accept negative indexes, so this read back was wrong."""
+    """Planted bug 2: Python lists accept negative indexes, so this read the last partition."""
     topic = Topic(name="orders", partitions=3)
     topic.append(key="a", value="only-record")
 
@@ -88,7 +88,7 @@ def test_a_negative_partition_index_is_refused_and_does_not_read_another_partiti
 
 
 def test_a_key_that_is_not_valid_utf8_is_refused_at_produce_time() -> None:
-    """Review defect 2: routing a lone surrogate raised UnicodeEncodeError from hashing."""
+    """Found in review: routing a lone surrogate raised UnicodeEncodeError from hashing."""
     topic = Topic(name="orders", partitions=2)
 
     with pytest.raises(ValueError, match="UTF-8"):
@@ -107,9 +107,14 @@ def test_routing_is_stable_across_processes() -> None:
     assert topic.partition_for("order-7") == 3
 
 
-def test_routing_does_not_depend_on_an_earlier_topic_instance() -> None:
-    """Planted bug 12 in miniature: routing state must not be shared between topics."""
-    first = Topic(name="orders", partitions=4)
-    second = Topic(name="payments", partitions=4)
+def test_keyless_round_robin_is_independent_per_topic() -> None:
+    """Planted bug 12: round-robin state shared across topics skews every topic's spread."""
+    first = Topic(name="orders", partitions=3)
+    second = Topic(name="payments", partitions=3)
 
-    assert first.partition_for("customer-42") == second.partition_for("customer-42")
+    one = second.append(key=None, value="x").partition
+    first.append(key=None, value="a")
+    two = second.append(key=None, value="y").partition
+
+    assert one == 0, "a new topic's round-robin starts at partition 0"
+    assert two == 1, "another topic's appends must not advance this topic's rotation"

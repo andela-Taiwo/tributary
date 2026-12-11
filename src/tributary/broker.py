@@ -9,9 +9,9 @@ processing the wrong thing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from tributary.partition import OffsetTooOldError, Record
+from tributary.partition import OffsetOutOfRangeError, OffsetTooOldError, Record
 from tributary.topic import Topic, UnknownPartitionError
 
 __all__ = [
@@ -33,15 +33,11 @@ class TopicAlreadyExistsError(Exception):
     """A topic exists with a different shape."""
 
 
-class OffsetOutOfRangeError(Exception):
-    """The offset is past the end of the log."""
-
-
 @dataclass(frozen=True, slots=True)
 class TopicDescription:
     name: str
     partitions: int
-    _topic: Topic
+    _topic: Topic = field(repr=False, compare=False)
 
     def end_offsets(self) -> list[int]:
         return [partition.next_offset for partition in self._topic.partitions]
@@ -49,7 +45,7 @@ class TopicDescription:
     def end_offset(self, partition: int) -> int:
         return self._topic.partition(partition).next_offset
 
-    def partitions_for(self, key: str) -> int:
+    def partition_for(self, key: str) -> int:
         return self._topic.partition_for(key)
 
 
@@ -85,16 +81,7 @@ class Broker:
     ) -> list[Record]:
         if max_records < 1:
             raise ValueError("max_records must be at least 1")
-        if offset < 0:
-            raise ValueError("offset must not be negative")
-
-        log = self._require(topic).partition(partition)
-        if offset > log.next_offset:
-            raise OffsetOutOfRangeError(
-                f"offset {offset} is out of range for partition {partition} "
-                f"(end is {log.next_offset})"
-            )
-        return log.read_from(offset)[:max_records]
+        return self._require(topic).partition(partition).read_from(offset, max_records)
 
     def truncate_before(self, topic: str, partition: int, offset: int) -> None:
         """Retention's entry point; milestone 6 drives it from configuration."""

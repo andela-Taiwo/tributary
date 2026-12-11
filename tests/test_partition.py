@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tributary.partition import OffsetTooOldError, Partition
+from tributary.partition import OffsetOutOfRangeError, OffsetTooOldError, Partition
 
 
 def test_offsets_start_at_zero_and_increase() -> None:
@@ -28,12 +28,27 @@ def test_reading_from_an_offset_returns_that_record_and_later_ones() -> None:
     assert [record.offset for record in records] == [1, 2]
 
 
-def test_reading_past_the_end_returns_nothing() -> None:
+def test_reading_at_the_end_returns_nothing() -> None:
     partition = Partition(topic="orders", index=0)
     partition.append(key=None, value="a")
 
     assert partition.read_from(1) == []
-    assert partition.read_from(99) == []
+
+
+def test_reading_beyond_the_end_is_refused() -> None:
+    partition = Partition(topic="orders", index=0)
+    partition.append(key=None, value="a")
+
+    with pytest.raises(OffsetOutOfRangeError, match="out of range"):
+        partition.read_from(2)
+
+
+def test_a_read_can_be_limited() -> None:
+    partition = Partition(topic="orders", index=0)
+    for value in "abcd":
+        partition.append(key=None, value=value)
+
+    assert [record.value for record in partition.read_from(1, max_records=2)] == ["b", "c"]
 
 
 def test_reading_a_negative_offset_is_refused() -> None:
@@ -59,7 +74,7 @@ def test_a_partition_requires_a_non_negative_index() -> None:
 
 
 def test_offsets_survive_truncation_of_the_start_of_the_log() -> None:
-    """Offsets are identities, not list positions (review defect 4)."""
+    """Offsets are identities, not list positions (planted bug 3)."""
     partition = Partition(topic="orders", index=0)
     for value in "abcd":
         partition.append(key=None, value=value)
@@ -72,6 +87,7 @@ def test_offsets_survive_truncation_of_the_start_of_the_log() -> None:
 
 
 def test_reading_an_offset_before_the_start_is_too_old_not_empty() -> None:
+    """Planted bug 4: a truncated offset must not read as an empty log."""
     partition = Partition(topic="orders", index=0)
     for value in "abc":
         partition.append(key=None, value=value)
