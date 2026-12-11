@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tributary.topic import Topic
+from tributary.topic import Topic, UnknownPartitionError
 
 
 def test_a_topic_creates_its_partitions() -> None:
@@ -76,3 +76,20 @@ def test_a_keys_records_stay_in_order_in_one_partition(events: list[tuple[str, s
             seen.extend(record.value for record in partition.read_from(0) if record.key == key)
         expected = [value for event_key, value in events if event_key == key]
         assert seen == expected, f"key {key} lost its order"
+
+
+def test_a_negative_partition_index_is_refused_and_does_not_read_another_partition() -> None:
+    """Review defect 1: Python lists accept negative indexes, so this read back was wrong."""
+    topic = Topic(name="orders", partitions=3)
+    topic.append(key="a", value="only-record")
+
+    with pytest.raises(UnknownPartitionError, match="partition -1"):
+        topic.read_from(-1, 0)
+
+
+def test_a_key_that_is_not_valid_utf8_is_refused_at_produce_time() -> None:
+    """Review defect 2: routing a lone surrogate raised UnicodeEncodeError from hashing."""
+    topic = Topic(name="orders", partitions=2)
+
+    with pytest.raises(ValueError, match="UTF-8"):
+        topic.append(key="\ud800", value="v")

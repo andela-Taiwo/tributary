@@ -65,23 +65,24 @@ scenario", "zero checker violations in M seeded runs", never "correct".
   11. a fetch from a deleted or never-created partition returning another partition's data;
   12. keyless round-robin state shared across topics.
 
-## Known defects found in review (fix first)
+## Known defects found in review
 
-Reproduced by running the code:
+Fixed in milestone 2 unless stated otherwise; each has a test named after the defect.
 
-- **A negative partition index reads another partition.** `Topic.read_from(-1, 0)` returns
-  the records of the last partition, because Python lists accept negative indexes. A fetch
-  for a partition that does not exist must be refused (planted bug 2).
-- **A key that is not valid UTF-8 crashes routing.** A string holding a lone surrogate (for
-  example `"\ud800"`) raises `UnicodeEncodeError` in `partition_for`. Keys must either be
-  validated at produce time with a clear error, or treated as bytes throughout.
+- **A negative partition index reads another partition.** Fixed: `Topic.partition` refuses
+  any index outside the topic, and the broker refuses negatives before it reaches a log
+  (`test_a_partition_that_does_not_exist_is_refused_and_never_reads_another`).
+- **A key that is not valid UTF-8 crashes routing.** Fixed: the key is encoded once, and an
+  invalid one is refused at produce time with a `ValueError` naming UTF-8
+  (`test_a_key_that_is_not_valid_utf8_is_refused_at_produce_time`).
 - **R8 contradicted the delivery guarantee.** It said a rebalance delivers each record "at
   most once" per group, which is impossible together with at-least-once delivery after a
   crash. It is replaced by one owner per partition per generation (R6) and no skipped records
   (R9).
-- **Offsets are list positions.** `next_offset` is `len(records)`, which breaks as soon as
-  retention removes the start of the log. Milestone 6 needs a stored base offset; the change
-  belongs in the partition before anything depends on it.
+- **Offsets are list positions.** Fixed early: the partition stores a base offset, records
+  keep their offset when the start is truncated, and a truncated offset reads as
+  `OffsetTooOldError` rather than empty
+  (`test_offsets_survive_truncation_of_the_start_of_the_log`).
 
 ## Milestones
 
@@ -91,7 +92,7 @@ Each milestone has a success test, and none starts until the one before passes i
 - [x] **1. Topic routing.** A key always maps to the same partition (stable hash), keyless
       records rotate round-robin; per-key order under interleaved appends is a property
       test. (Has the first two defects above.)
-- [ ] **2. Fixes and the broker.** The review defects fixed test-first; topics created and
+- [x] **2. Fixes and the broker.** The review defects fixed test-first; topics created and
       described; produce and fetch over an in-process API; partition and offset validated
       with distinct errors. *Success:* bugs 1, 2 and 11 caught.
 - [ ] **3. Consumer.** Poll from a position, process, commit; at-least-once after a crash.

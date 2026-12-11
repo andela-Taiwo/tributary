@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tributary.partition import Partition
+from tributary.partition import OffsetTooOldError, Partition
 
 
 def test_offsets_start_at_zero_and_increase() -> None:
@@ -56,3 +56,34 @@ def test_records_carry_their_topic_and_partition() -> None:
 def test_a_partition_requires_a_non_negative_index() -> None:
     with pytest.raises(ValueError, match="index"):
         Partition(topic="orders", index=-1)
+
+
+def test_offsets_survive_truncation_of_the_start_of_the_log() -> None:
+    """Offsets are identities, not list positions (review defect 4)."""
+    partition = Partition(topic="orders", index=0)
+    for value in "abcd":
+        partition.append(key=None, value=value)
+
+    partition.truncate_before(2)
+
+    assert partition.size == 2
+    assert partition.next_offset == 4, "a record must keep its offset after earlier ones go"
+    assert [record.offset for record in partition.read_from(2)] == [2, 3]
+
+
+def test_reading_an_offset_before_the_start_is_too_old_not_empty() -> None:
+    partition = Partition(topic="orders", index=0)
+    for value in "abc":
+        partition.append(key=None, value=value)
+    partition.truncate_before(2)
+
+    with pytest.raises(OffsetTooOldError, match="too old"):
+        partition.read_from(1)
+
+
+def test_truncating_before_an_offset_past_the_end_is_refused() -> None:
+    partition = Partition(topic="orders", index=0)
+    partition.append(key=None, value="a")
+
+    with pytest.raises(ValueError, match="beyond"):
+        partition.truncate_before(5)

@@ -1,13 +1,18 @@
 """One partition: an append-only sequence of records with offsets.
 
-A partition promises exactly two things: offsets start at zero and increase by one, and a
-reader starting at an offset sees every record from there on, in order. Everything else in
-the system — ordering guarantees, consumer positions, replication — is built on that.
+A record's offset is its identity. It does not change when earlier records are removed, which
+is why the partition tracks a base offset rather than deriving offsets from list positions:
+retention later will drop the front of the log, and a consumer that was reading there must be
+told "too old", not silently handed different records.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+
+class OffsetTooOldError(Exception):
+    """The requested offset has been truncated away."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,13 +31,20 @@ class Partition:
         self.topic = topic
         self.index = index
         self._records: list[Record] = []
+        self._base_offset = 0
 
     @property
-    def size(self) -> int:
-        return len(self._records)
+    def base_offset(self) -> int:
+        """The offset of the oldest record still held."""
+        return self._base_offset
 
     @property
     def next_offset(self) -> int:
+        """The offset the next append will receive."""
+        return self._base_offset + len(self._records)
+
+    @property
+    def size(self) -> int:
         return len(self._records)
 
     def append(self, key: str | None, value: str) -> int:
@@ -45,4 +57,20 @@ class Partition:
     def read_from(self, offset: int) -> list[Record]:
         if offset < 0:
             raise ValueError("offset must not be negative")
-        return self._records[offset:]
+        if offset < self._base_offset:
+            raise OffsetTooOldError(
+                f"offset {offset} is too old; the log starts at {self._base_offset}"
+            )
+        if offset >= self.next_offset:
+            return []
+        return self._records[offset - self._base_offset :]
+
+    def truncate_before(self, offset: int) -> None:
+        """Drop records older than `offset`. Their offsets are never reused."""
+        if offset > self.next_offset:
+            raise ValueError(f"cannot truncate beyond the end of the log ({self.next_offset})")
+        if offset <= self._base_offset:
+            return
+        removed = offset - self._base_offset
+        del self._records[:removed]
+        self._base_offset = offset
