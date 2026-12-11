@@ -1,0 +1,11 @@
+# Scenario defaults for the broker and its simulator.
+[broker]
+partitions = 3
+retention_records = 10_000
+
+[network]
+latency_ms = 5
+drop_rate = 0.0
+
+[simulator]
+seed = 42
