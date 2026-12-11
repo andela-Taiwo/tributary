@@ -7,9 +7,13 @@
 | R3 | The same key always routes to the same partition | `test_a_key_always_routes_to_the_same_partition` |
 | R4 | Records with one key keep their append order | `test_a_keys_records_stay_in_order_in_one_partition` |
 | R5 | Reading past the end is empty, never an error | `test_reading_past_the_end_returns_nothing` |
-| R6 | A partition is assigned to at most one consumer in a group | milestone 4 |
+| R6 | Within one group generation, a partition has exactly one owner | milestone 4 (exploration) |
 | R7 | A committed offset never moves backwards | milestone 5 |
-| R8 | A rebalance delivers each record to at most one consumer per group | milestone 4 |
+| R8 | A fetch for a partition or offset that does not exist is refused, never answered from another partition (broken: negative index, see PLAN) | milestone 2 |
+| R9 | No record at or after a group's committed offset is skipped, across crashes and rebalances (at-least-once) | milestone 3 (exploration) |
+| R10 | A commit from a consumer of an older generation is refused | milestone 4 |
+| R11 | Offsets survive retention: a record keeps its offset, and a truncated offset reads as too old | milestone 6 |
+| R12 | Without a crash or rebalance, no record is delivered twice to a group | milestone 7 |
 
 ## Rules of the codebase
 

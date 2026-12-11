@@ -1,7 +1,7 @@
 [project]
-name = "event-stream"
+name = "tributary"
 version = "0.1.0"
-description = "A Kafka-like broker with partitions, consumer groups and a fault simulator"
+description = "A partitioned log broker with consumer groups, checked by fault simulation"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2.9.2", "pydantic-settings>=2.5.2"]
@@ -14,7 +14,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/eventstream"]
+packages = ["src/tributary"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

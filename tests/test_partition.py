@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from eventstream.partition import Partition
+from tributary.partition import Partition
 
 
 def test_offsets_start_at_zero_and_increase() -> None:

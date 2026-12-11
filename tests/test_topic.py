@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from eventstream.topic import Topic
+from tributary.topic import Topic
 
 
 def test_a_topic_creates_its_partitions() -> None:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 
-from eventstream.partition import Partition, Record
+from tributary.partition import Partition, Record
 
 
 class Topic:
