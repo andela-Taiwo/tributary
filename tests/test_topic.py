@@ -93,3 +93,23 @@ def test_a_key_that_is_not_valid_utf8_is_refused_at_produce_time() -> None:
 
     with pytest.raises(ValueError, match="UTF-8"):
         topic.append(key="\ud800", value="v")
+
+
+def test_routing_is_stable_across_processes() -> None:
+    """Planted bug 1: Python's `hash()` is salted per process, so routing would change on restart.
+
+    The golden values are computed from SHA-256, not from the code under test, so a salted
+    hash fails here even though it would pass a same-process round-trip.
+    """
+    topic = Topic(name="orders", partitions=4)
+
+    assert topic.partition_for("customer-42") == 1
+    assert topic.partition_for("order-7") == 3
+
+
+def test_routing_does_not_depend_on_an_earlier_topic_instance() -> None:
+    """Planted bug 12 in miniature: routing state must not be shared between topics."""
+    first = Topic(name="orders", partitions=4)
+    second = Topic(name="payments", partitions=4)
+
+    assert first.partition_for("customer-42") == second.partition_for("customer-42")
